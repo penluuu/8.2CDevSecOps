@@ -57,5 +57,37 @@ pipeline {
                 }
             }
         }
+        stage('SonarCloud Analysis') {
+    steps {
+        powershell '''
+            $ErrorActionPreference = 'Stop'
+
+            $url = 'https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-8.3.1.16491-windows-x64.zip'
+
+            Invoke-WebRequest -Uri $url -OutFile 'sonar-scanner.zip'
+
+            Expand-Archive -Path 'sonar-scanner.zip' -DestinationPath 'sonar-scanner' -Force
+        '''
+
+        withCredentials([
+            string(
+                credentialsId: 'SONAR_TOKEN',
+                variable: 'SONAR_TOKEN'
+            )
+        ]) {
+            powershell '''
+                $scanner = Get-ChildItem -Path 'sonar-scanner' -Filter 'sonar-scanner.bat' -Recurse |
+                    Select-Object -First 1
+
+                if (-not $scanner) {
+                    throw 'SonarScanner not found'
+                }
+
+                & $scanner.FullName
+                exit $LASTEXITCODE
+            '''
+        }
+    }
+}
     }
 }
